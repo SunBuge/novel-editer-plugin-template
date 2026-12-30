@@ -8,7 +8,7 @@
 manifest.json      # 必需：元数据、权限与贡献的面板
 main.js            # 必需：入口脚本（声明式界面 + 宿主能力）
 icon.svg           # 推荐：面板图标（Lucide 单色图标，24×24 viewBox）
-signature.json     # 可选：Ed25519 签名（由 scripts/sign-plugin.mjs 生成，不入库、随 Release 打包）
+signature.json     # 从插件市场安装必需：Ed25519 签名（由 scripts/sign-plugin.mjs 生成，可提交入库随 Release 打包）
 scripts/sign-plugin.mjs        # 签名工具（Node.js ≥ 18，无第三方依赖）
 .github/workflows/release.yml  # 打 tag 自动打包 / 可选签名 / 发布 Release
 ```
@@ -45,7 +45,7 @@ git push origin v1.0.0
 
 如果你增加了额外文件（如 `assets/`），请把文件同时加入 workflow 的签名参数与 `FILES` 列表，保证**签名文件清单与实际打包文件完全一致**。
 
-## 4. 可选：Ed25519 签名
+## 4. Ed25519 签名（从插件市场安装必需）
 
 ```bash
 # 生成 32 字节私钥种子（只保存在本地，不要提交到仓库）
@@ -58,16 +58,18 @@ node scripts/sign-plugin.mjs . my-publisher <私钥种子hex> manifest.json main
 node scripts/sign-plugin.mjs --pubkey <私钥种子hex>
 ```
 
-- 在 GitHub 仓库 Settings → Secrets and variables → Actions 中添加 `PLUGIN_SIGNING_KEY`（私钥种子）与 `PLUGIN_KEY_ID`（如 `my-publisher`）；之后推送 `v*` tag 会自动签名。
+- 在 GitHub 仓库 Settings → Secrets and variables → Actions 中添加 `PLUGIN_SIGNING_KEY`（私钥种子）与变量 `PLUGIN_KEY_ID`（如 `my-publisher`）；之后推送 `v*` tag 会自动签名（生成 `signature.json` 并打包进 zip）。也可以本地签名后把 `signature.json` 提交到仓库随 Release 打包。
 - 本机信任与吊销（位于 `%APPDATA%\NovelEditer\plugins\`）：
   - `trusted_keys.json`：`{ "keys": [{ "keyId": "my-publisher", "publicKey": "<64 位十六进制公钥>", "label": "你的名称" }] }`
   - `revocations.json`：`{ "keys": ["被吊销的 keyId"], "packages": ["被吊销的包 SHA-256"] }`
-- 签名不匹配、密钥被吊销或整包被吊销时，应用会禁止安装；未签名 / 密钥不在受信任列表时只提示、允许用户确认安装。
+- 应用内置信任官方示例发布者 `sunbuge`（公钥 `a61b378eaaf08bb7732b5be57e8f351f723eda665b5caebe1bfeda4fec54ebdb`）；`trusted_keys.json` 追加你自己的公钥（同 `keyId` 时以本机文件为准），`revocations.json` 仍可吊销内置或本机密钥。
+- **从插件市场安装强制要求签名有效且公钥受信任**：未签名、公钥不在受信任列表、签名不匹配或已吊销时，安装确认卡片的「确认安装」按钮会禁用并显示「市场强制签名未通过：原因」；从 zip 文件导入或 GitHub 直链安装时，未签名 / 不受信任只提示、允许确认，签名不匹配 / 已吊销仍禁止安装。
 
 ## 5. 发布到插件市场
 
-1. 计算发布 zip 的 SHA-256：`Get-FileHash .\com.yourname.my-plugin-1.0.0.zip -Algorithm SHA256`（或 `sha256sum`）；
-2. 在插件市场索引仓库的 `index.json` 的 `plugins` 数组中追加条目（字段说明见索引仓库 README）：
+1. 按第 4 节签名（生成并带上 `signature.json`），把 zip 上传到 GitHub Release；市场安装强制要求签名有效且公钥受信任，索引说明里请给出你的公钥，让用户加入本机 `plugins/trusted_keys.json`；
+2. 计算发布 zip 的 SHA-256：`Get-FileHash .\com.yourname.my-plugin-1.0.0.zip -Algorithm SHA256`（或 `sha256sum`）；
+3. 在插件市场索引仓库的 `index.json` 的 `plugins` 数组中追加条目（字段说明见索引仓库 README）：
 
 ```json
 {
@@ -81,8 +83,9 @@ node scripts/sign-plugin.mjs --pubkey <私钥种子hex>
   "sha256": "<zip 的 SHA-256，64 位十六进制>",
   "permissions": ["storage"],
   "categories": ["写作辅助"],
+  "screenshots": ["https://raw.githubusercontent.com/SunBuge/novel-editer-plugins-index/main/screenshots/demo-1.png"],
   "minAppVersion": "0.1.0"
 }
 ```
 
-3. 提交并推送索引仓库；用户在主页「插件市场」重新加载索引后即可看到并一键安装（宿主下载后会校验 SHA-256、`manifest.id` / 版本一致性与签名，再由用户确认权限后才安装）。
+4. 提交并推送索引仓库；用户在主页「插件市场」重新加载索引后即可看到并一键安装（宿主下载后会校验 SHA-256、`manifest.id` / 版本一致性，并**强制要求签名有效且公钥受信任**，再由用户确认权限后才安装）。
