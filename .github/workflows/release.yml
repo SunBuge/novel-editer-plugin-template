@@ -12,7 +12,15 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      # GitHub 新建仓库可能使用 SHA-256 对象格式，actions/checkout@v4 按 commit SHA
+      # 拉取时会报 "couldn't find remote ref"，因此改为按 tag 下载源码归档。
+      - name: Fetch source
+        run: |
+          set -e
+          curl -fsSL "https://github.com/${GITHUB_REPOSITORY}/archive/refs/tags/${GITHUB_REF_NAME}.tar.gz" -o source.tar.gz
+          tar -xzf source.tar.gz --strip-components=1
+          rm -f source.tar.gz
+          ls -la
 
       - name: Sign package (optional)
         env:
