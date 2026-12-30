@@ -1,0 +1,45 @@
+name: Release plugin package
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sign package (optional)
+        env:
+          PLUGIN_SIGNING_KEY: ${{ secrets.PLUGIN_SIGNING_KEY }}
+          PLUGIN_KEY_ID: ${{ vars.PLUGIN_KEY_ID }}
+        run: |
+          if [ -n "$PLUGIN_SIGNING_KEY" ]; then
+            node scripts/sign-plugin.mjs . "${PLUGIN_KEY_ID:-publisher}" "$PLUGIN_SIGNING_KEY" manifest.json main.js icon.svg
+          else
+            echo "未设置 PLUGIN_SIGNING_KEY，跳过签名（生成未签名插件包）。"
+          fi
+
+      - name: Build plugin zip
+        run: |
+          set -e
+          ID=$(python3 -c "import json;print(json.load(open('manifest.json'))['id'])")
+          VERSION="${GITHUB_REF_NAME#v}"
+          mkdir -p dist
+          FILES="manifest.json main.js icon.svg"
+          if [ -f signature.json ]; then
+            FILES="$FILES signature.json"
+          fi
+          zip -r "dist/${ID}-${VERSION}.zip" $FILES
+          ls -l dist
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.zip
+          generate_release_notes: true

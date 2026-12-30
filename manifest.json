@@ -1,0 +1,27 @@
+{
+  "id": "com.example.my-plugin",
+  "name": { "zh-CN": "我的插件", "en": "My Plugin" },
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "minAppVersion": "0.1.0",
+  "entry": "main.js",
+  "icon": "icon.svg",
+  "description": {
+    "zh-CN": "在这里写一句话介绍插件的作用。",
+    "en": "One sentence about what this plugin does."
+  },
+  "author": "your-name",
+  "license": "MIT",
+  "repository": "https://github.com/your-name/novel-editer-my-plugin",
+  "permissions": ["storage"],
+  "contributes": {
+    "railPanels": [
+      {
+        "id": "hello",
+        "title": { "zh-CN": "我的插件", "en": "My Plugin" },
+        "icon": "icon.svg",
+        "order": 300
+      }
+    ]
+  }
+}
